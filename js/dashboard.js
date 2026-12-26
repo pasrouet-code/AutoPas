@@ -231,7 +231,8 @@ function frame() {
     running ? 'attente boussole…' : '';
 
   // Régime
-  rpmDial.set(rpm, rpm === null ? '––––' : String(Math.round(rpm / 50) * 50));
+  rpmDial.set(rpm, rpm === null ? '' : // sans régime reconnu : cadran vide
+     String(Math.round(rpm / 50) * 50));
   $('rpmInfo').textContent =
     sim ? 'simulation' :
     mic ? mic.info : 'micro arrêté';

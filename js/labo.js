@@ -243,7 +243,7 @@ function frame() {
   // Régime filtré, comme au tableau de bord ; grisé quand il est maintenu sans mesure fiable.
   const nowS = performance.now() / 1000;
   const shown = source ? filter.read(nowS) : null;
-  rpmEl.textContent = shown === null ? '––––' : String(Math.round(shown / 10) * 10);
+  rpmEl.textContent = shown === null ? '\u00a0' : String(Math.round(shown / 10) * 10);
   rpmEl.parentElement.classList.toggle('stale', shown === null || filter.held(nowS));
   $('rpmRaw').textContent = fresh && r.rawRpm ? Math.round(r.rawRpm) : '–';
   $('confVal').textContent = fresh ? r.confidence.toFixed(2) : '–';

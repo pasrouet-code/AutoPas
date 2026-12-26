@@ -60,6 +60,7 @@ export class ArcGauge {
   set(v, text) {
     const p = v === null ? 0 : Math.min(1, Math.max(0, v / this.max));
     this.fill.setAttribute('stroke-dasharray', `${(p * 1000).toFixed(1)} 1000`);
+    this.fill.style.visibility = v === null ? 'hidden' : '';
     this.fill.classList.toggle('red', v !== null && this.redFrom !== null && v >= this.redFrom);
     this.value.textContent = text;
     this.value.classList.toggle('stale', v === null);
