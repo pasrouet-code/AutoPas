@@ -13,7 +13,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = """css/dashboard.css css/style.css icons/icon.svg js/dashboard.js js/labo.js
 js/ui/gauges.js js/ui/plots.js js/sensors/gps.js js/sensors/motion.js js/sensors/compass.js
-js/dsp/gframe.js js/dsp/heading.js js/dsp/perf.js js/dsp/rpm.js js/dsp/rumble.js js/dsp/estimator.js
+js/dsp/gframe.js js/dsp/heading.js js/dsp/perf.js js/dsp/rpm.js js/dsp/rumble.js js/dsp/estimator.js js/dsp/rpm-filter.js
 js/sim/drive.js js/audio/rpm-mic.js js/audio/tap.js js/audio/tap-worklet.js js/audio/synth.js js/audio/wav.js""".split()
 
 

@@ -48,6 +48,11 @@ spectrogramme (recalée à la main au ralenti) : régime affiché 99 % du temps,
 96 % des cas, avec 0,1 à 0,4 s de retard. La référence est cohérente avec la vitesse affichée
 au tableau de bord. Une seule voiture testée.
 
+L'affichage est ensuite filtré ([js/dsp/rpm-filter.js](js/dsp/rpm-filter.js)) : sous 0,75 de
+confiance (réglable dans le labo) la mesure est ignorée et la valeur gardée 3 s au plus ; la
+variation est bornée à 5000 tr/min par seconde (maximum relevé sur la Twingo) ; un départ ou un
+saut doit se confirmer pendant 0,5 s.
+
 **Claquements** ([js/dsp/rpm.js](js/dsp/rpm.js)) : cherche des claquements répétés dans l'aigu.
 Rien d'exploitable sur la Twingo, mais utile quand le grave manque, par exemple pour
 `audio-test/regime-paliers.wav` joué par un petit haut-parleur :
@@ -159,6 +164,7 @@ js/audio/rpm-mic.js    régime continu depuis le micro
 js/dsp/rumble.js       régime par le grondement grave (pur, testable)
 js/dsp/rpm.js          régime par les claquements (pur, testable)
 js/dsp/estimator.js    choix de la méthode
+js/dsp/rpm-filter.js   régime affiché : seuil de confiance, maintien, inertie (pur, testable)
 js/audio/synth.js      son moteur synthétique
 js/audio/tap.js          ouverture du micro, commune au tableau de bord et au labo
 js/audio/tap-worklet.js  capture des échantillons bruts (AudioWorklet)

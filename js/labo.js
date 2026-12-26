@@ -1,6 +1,7 @@
 // Labo régime : source audio (micro, synthèse, fichier) -> estimateur -> affichage.
 import { DEFAULTS, firingHz, rpmToPeriod } from './dsp/rpm.js';
-import { makeEstimator, DEFAULT_METHOD } from './dsp/estimator.js';
+import { makeEstimator, DEFAULT_METHOD, DISPLAY_CONFIDENCE, displayConfidence, confidenceKey } from './dsp/estimator.js';
+import { RpmFilter } from './dsp/rpm-filter.js';
 import { synthEngine, sweepProfile } from './audio/synth.js';
 import { openMic, activeProcessing, makeTap } from './audio/tap.js';
 import { encodeWav } from './audio/wav.js';
@@ -17,7 +18,7 @@ const DEFAULT_SETTINGS = {
   cylinders: DEFAULTS.cylinders,
   rpmMin: DEFAULTS.rpmMin,
   rpmMax: DEFAULTS.rpmMax,
-  minConfidence: DEFAULTS.minConfidence,
+  ...DISPLAY_CONFIDENCE,
   monitor: false,
   loop: true,
 };
@@ -49,7 +50,6 @@ function estimatorOptions() {
     cylinders: settings.cylinders,
     rpmMin: settings.rpmMin,
     rpmMax: settings.rpmMax,
-    minConfidence: settings.minConfidence,
   };
 }
 
@@ -67,8 +67,8 @@ function syncControls() {
   $('cyl').value = String(settings.cylinders);
   $('rpmMin').value = settings.rpmMin;
   $('rpmMax').value = settings.rpmMax;
-  $('minConf').value = settings.minConfidence;
-  $('minConfVal').textContent = settings.minConfidence.toFixed(2);
+  $('minConf').value = displayConfidence(settings);
+  $('minConfVal').textContent = displayConfidence(settings).toFixed(2);
   $('monitor').checked = settings.monitor;
   $('loop').checked = settings.loop;
 }
@@ -77,6 +77,7 @@ function applySettings() {
   saveSettings();
   syncControls();
   estimator?.configure(estimatorOptions());
+  filter.configure({ minConfidence: displayConfidence(settings) });
 }
 
 // ---------- Audio ----------
@@ -86,6 +87,7 @@ let freqData = null;
 const REC_SECONDS = 15, CAPTURE_SECONDS = 10;
 let rec = null, recPos = 0, recFilled = 0;
 let lastResult = null, lastResultTime = 0;
+const filter = new RpmFilter({ minConfidence: displayConfidence(settings) });
 let captureUrl = null;
 
 async function ensureAudio() {
@@ -114,7 +116,11 @@ function onChunk(chunk) {
   }
   recFilled = Math.min(rec.length, recFilled + chunk.length);
   const r = estimator.process(chunk);
-  if (r) { lastResult = r; lastResultTime = performance.now(); }
+  if (r) {
+    lastResult = r;
+    lastResultTime = performance.now();
+    filter.update(r.rpm, r.confidence, lastResultTime / 1000);
+  }
 }
 
 function stopSource() {
@@ -131,6 +137,7 @@ function stopSource() {
   wakeLock?.release().catch(() => {});
   wakeLock = null;
   estimator?.reset();
+  filter.reset();
   lastResult = null;
   recFilled = 0;
   document.querySelectorAll('.sources button').forEach((b) => b.classList.remove('active'));
@@ -233,17 +240,15 @@ function frame() {
   const fresh = r && performance.now() - lastResultTime < 500;
   const rpmEl = $('rpm');
 
-  if (fresh && r.rpm) {
-    rpmEl.textContent = String(Math.round(r.rpm / 10) * 10);
-    rpmEl.parentElement.classList.remove('stale');
-  } else {
-    rpmEl.parentElement.classList.add('stale');
-    if (!source) rpmEl.textContent = '––––';
-  }
+  // Régime filtré, comme au tableau de bord ; grisé quand il est maintenu sans mesure fiable.
+  const nowS = performance.now() / 1000;
+  const shown = source ? filter.read(nowS) : null;
+  rpmEl.textContent = shown === null ? '––––' : String(Math.round(shown / 10) * 10);
+  rpmEl.parentElement.classList.toggle('stale', shown === null || filter.held(nowS));
   $('rpmRaw').textContent = fresh && r.rawRpm ? Math.round(r.rawRpm) : '–';
   $('confVal').textContent = fresh ? r.confidence.toFixed(2) : '–';
   $('confBar').style.width = `${fresh ? Math.max(0, r.confidence) * 100 : 0}%`;
-  $('confBar').style.background = fresh && r.confidence >= settings.minConfidence ? 'var(--accent)' : 'var(--muted)';
+  $('confBar').style.background = fresh && r.confidence >= displayConfidence(settings) ? 'var(--accent)' : 'var(--muted)';
 
   if (source && estimator?.inputRms !== undefined) {
     $('lvl').textContent = db(estimator.inputRms).toFixed(0);
@@ -254,7 +259,7 @@ function frame() {
     analyser.getFloatFrequencyData(freqData);
     spectro.push(freqData, ctx.sampleRate / analyser.fftSize, {
       band: band(),
-      firing: fresh && r.rpm ? firingHz(r.rpm, settings.cylinders) : null,
+      firing: shown !== null ? firingHz(shown, settings.cylinders) : null,
     });
     drawEnvelope($('env'), fresh ? r.env ?? r.wave : null);
     if (r?.pow) drawLines($('acf'), fresh ? r : null, (rpm) => firingHz(rpm, settings.cylinders));
@@ -276,6 +281,7 @@ $('method').onchange = (e) => {
   settings.method = e.target.value;
   if (ctx) estimator = makeEstimator(settings.method, ctx.sampleRate, estimatorOptions());
   lastResult = null;
+  filter.reset();
   applySettings();
 };
 $('fc').oninput = (e) => { settings.centerHz = sliderToFc(+e.target.value); applySettings(); };
@@ -283,7 +289,7 @@ $('q').oninput = (e) => { settings.q = +e.target.value; applySettings(); };
 $('cyl').onchange = (e) => { settings.cylinders = +e.target.value; applySettings(); };
 $('rpmMin').onchange = (e) => { settings.rpmMin = Math.max(200, +e.target.value || DEFAULTS.rpmMin); applySettings(); };
 $('rpmMax').onchange = (e) => { settings.rpmMax = Math.max(settings.rpmMin + 500, +e.target.value || DEFAULTS.rpmMax); applySettings(); };
-$('minConf').oninput = (e) => { settings.minConfidence = +e.target.value; applySettings(); };
+$('minConf').oninput = (e) => { settings[confidenceKey(settings.method)] = +e.target.value; applySettings(); };
 $('monitor').onchange = (e) => { settings.monitor = e.target.checked; saveSettings(); };
 $('loop').onchange = (e) => { settings.loop = e.target.checked; saveSettings(); if (source && 'loop' in source) source.loop = settings.loop; };
 

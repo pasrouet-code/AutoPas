@@ -18,6 +18,7 @@
   <script type="module">
     import { runTests as rpmTests } from './rpm.test.js';
     import { runTests as rumbleTests } from './rumble.test.js';
+    import { runTests as filterTests } from './rpm-filter.test.js';
     import { runTests as gTests } from './gframe.test.js';
     import { runTests as perfTests } from './perf.test.js';
     import { runTests as headingTests } from './heading.test.js';
@@ -25,6 +26,7 @@
     const res = [
       ...rpmTests().map((r) => ({ ...r, name: `Régime, claquements · ${r.name}` })),
       ...rumbleTests().map((r) => ({ ...r, name: `Régime, grondement · ${r.name}` })),
+      ...filterTests().map((r) => ({ ...r, name: `Régime, affichage · ${r.name}` })),
       ...gTests().map((r) => ({ ...r, name: `Repère G · ${r.name}` })),
       ...perfTests().map((r) => ({ ...r, name: `Chronos · ${r.name}` })),
       ...headingTests().map((r) => ({ ...r, name: `Cap · ${r.name}` })),

@@ -1,5 +1,6 @@
 // Régime moteur en continu depuis le micro, avec les réglages du labo régime.
-import { makeEstimator } from '../dsp/estimator.js';
+import { makeEstimator, displayConfidence } from '../dsp/estimator.js';
+import { RpmFilter } from '../dsp/rpm-filter.js';
 import { openMic, activeProcessing, makeTap } from './tap.js';
 
 export const LAB_SETTINGS_KEY = 'autopas.rpmlab.v1';
@@ -10,11 +11,13 @@ export function loadLabSettings() {
 
 export function estimatorOptionsFrom(s) {
   const o = {};
-  for (const k of ['centerHz', 'q', 'cylinders', 'rpmMin', 'rpmMax', 'minConfidence']) {
+  for (const k of ['centerHz', 'q', 'cylinders', 'rpmMin', 'rpmMax']) {
     if (Number.isFinite(s[k])) o[k] = s[k];
   }
   return o;
 }
+
+const seconds = () => performance.now() / 1000;
 
 export class RpmMic {
   constructor() {
@@ -22,8 +25,8 @@ export class RpmMic {
     this.stream = null;
     this.nodes = null; // référence gardée : sinon le navigateur peut libérer le micro
     this.estimator = null;
+    this.filter = new RpmFilter();
     this.last = null;
-    this.time = 0;
     this.chunkTime = 0;
     this.error = null;
     this.warning = null;
@@ -41,6 +44,7 @@ export class RpmMic {
       if (flags.length) this.warning = `Micro : traitements du téléphone encore actifs (${flags.join(', ')})`;
       const lab = loadLabSettings();
       this.estimator = makeEstimator(lab.method, ctx.sampleRate, estimatorOptionsFrom(lab));
+      this.filter.configure({ minConfidence: displayConfidence(lab) });
       const tap = await makeTap(ctx, (chunk) => this._onChunk(chunk));
       if (this.stopped) return;
       const src = ctx.createMediaStreamSource(stream);
@@ -60,7 +64,7 @@ export class RpmMic {
     if (this.stopped) return;
     this.chunkTime = performance.now();
     const r = this.estimator.process(chunk);
-    if (r) { this.last = r; this.time = this.chunkTime; }
+    if (r) { this.last = r; this.filter.update(r.rpm, r.confidence, seconds()); }
   }
 
   /** Relance l'écoute si le téléphone l'a suspendue (appel, écran éteint…). */
@@ -78,10 +82,8 @@ export class RpmMic {
     this.last = null;
   }
 
-  /** Régime lissé si mesure récente et fiable, sinon null. */
-  get rpm() {
-    return this.last && performance.now() - this.time < 500 ? this.last.rpm : null;
-  }
+  /** Régime filtré, maintenu quelques secondes sans mesure fiable, puis null. */
+  get rpm() { return this.stopped ? null : this.filter.read(seconds()); }
 
   /** État en clair : où en est l'écoute, niveau du son reçu, régime reconnu ou non. */
   get info() {
@@ -91,6 +93,7 @@ export class RpmMic {
     const rms = this.estimator.inputRms;
     if (!(rms > 1e-6)) return 'micro muet';
     const level = `son ${Math.round(20 * Math.log10(rms))} dB`;
-    return this.rpm === null ? `${level} · pas de moteur` : `${level} · confiance ${this.last.confidence.toFixed(2)}`;
+    if (this.rpm === null) return `${level} · pas de moteur`;
+    return this.filter.held(seconds()) ? `${level} · maintenu` : `${level} · confiance ${this.last.confidence.toFixed(2)}`;
   }
 }
