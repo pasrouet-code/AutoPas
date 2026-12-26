@@ -2,6 +2,7 @@
 import { DEFAULTS, firingHz, rpmToPeriod } from './dsp/rpm.js';
 import { makeEstimator, DEFAULT_METHOD } from './dsp/estimator.js';
 import { synthEngine, sweepProfile } from './audio/synth.js';
+import { openMic, activeProcessing, makeTap } from './audio/tap.js';
 import { encodeWav } from './audio/wav.js';
 import { Spectrogram, drawEnvelope, drawAcf, drawLines } from './ui/plots.js';
 
@@ -87,20 +88,6 @@ let rec = null, recPos = 0, recFilled = 0;
 let lastResult = null, lastResultTime = 0;
 let captureUrl = null;
 
-/** Nœud qui livre les échantillons bruts (AudioWorklet, ou ancien procédé s'il est refusé). */
-async function makeTap(cb) {
-  try {
-    await ctx.audioWorklet.addModule('js/audio/tap-worklet.js');
-    const node = new AudioWorkletNode(ctx, 'tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-    node.port.onmessage = (e) => cb(e.data);
-    return node;
-  } catch {
-    const node = ctx.createScriptProcessor(2048, 1, 1);
-    node.onaudioprocess = (e) => cb(e.inputBuffer.getChannelData(0).slice());
-    return node;
-  }
-}
-
 async function ensureAudio() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -108,7 +95,7 @@ async function ensureAudio() {
     analyser.fftSize = 8192;
     analyser.smoothingTimeConstant = 0;
     freqData = new Float32Array(analyser.frequencyBinCount);
-    tap = await makeTap(onChunk);
+    tap = await makeTap(ctx, onChunk);
     const mute = ctx.createGain();
     mute.gain.value = 0;
     tap.connect(mute).connect(ctx.destination); // garde le worklet actif sans bruit
@@ -163,13 +150,9 @@ async function startMic() {
   try {
     await ensureAudio();
     stopSource();
-    micStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-    });
+    micStream = await openMic();
     attach(ctx.createMediaStreamSource(micStream), $('btnMic'), false);
-    const s = micStream.getAudioTracks()[0].getSettings();
-    const flags = ['echoCancellation', 'noiseSuppression', 'autoGainControl']
-      .filter((k) => s[k]).map((k) => ({ echoCancellation: 'annul. écho', noiseSuppression: 'réduc. bruit', autoGainControl: 'gain auto' }[k]));
+    const flags = activeProcessing(micStream);
     setStatus(`Micro actif · ${ctx.sampleRate} Hz` + (flags.length ? ` · ⚠ encore actifs : ${flags.join(', ')}` : ' · traitements Android désactivés'));
     await requestWakeLock();
   } catch (err) {

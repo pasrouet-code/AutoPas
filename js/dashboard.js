@@ -104,13 +104,15 @@ async function start() {
   running = true;
   $('btnStart').textContent = 'Arrêter';
   $('btnStart').classList.add('on');
-  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch { /* facultatif */ }
+  // Tout démarre dans le même appui, sans s'attendre : un capteur bloqué ou une
+  // autorisation en suspens ne doit pas empêcher les autres de fonctionner.
+  const m = mic = new RpmMic();
+  m.start().then(() => { if (mic === m && m.warning) setStatus(m.warning, true); });
   gps.start();
-  await motion.start();
-  await compass.start();
-  mic = new RpmMic();
-  await mic.start();
-  await requestWakeLock();
+  motion.start();
+  compass.start();
+  requestWakeLock();
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => { /* facultatif */ });
   if (!motion.frame) setStatus('Faire « Init G » à l’arrêt pour les accélérations et des chronos précis.', true);
 }
 
@@ -232,9 +234,7 @@ function frame() {
   rpmDial.set(rpm, rpm === null ? '––––' : String(Math.round(rpm / 50) * 50));
   $('rpmInfo').textContent =
     sim ? 'simulation' :
-    mic?.error ? mic.error :
-    mic?.warning ? `⚠ ${mic.warning}` :
-    mic ? (mic.last ? `confiance ${mic.last.confidence.toFixed(2)}` : 'écoute…') : 'micro arrêté';
+    mic ? mic.info : 'micro arrêté';
 
   // Accélérations
   if (g) {
@@ -269,7 +269,9 @@ $('btnSim').onclick = () => {
 };
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && running && !wakeLock) requestWakeLock();
+  if (document.visibilityState !== 'visible' || !running) return;
+  if (!wakeLock) requestWakeLock();
+  mic?.resume().catch(() => {});
 });
 
 if (!window.isSecureContext) setStatus('Page non sécurisée : ouvrir en https:// pour le micro et les capteurs.', true, 1e9);

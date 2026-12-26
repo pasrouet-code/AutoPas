@@ -160,6 +160,7 @@ js/dsp/rumble.js       régime par le grondement grave (pur, testable)
 js/dsp/rpm.js          régime par les claquements (pur, testable)
 js/dsp/estimator.js    choix de la méthode
 js/audio/synth.js      son moteur synthétique
+js/audio/tap.js          ouverture du micro, commune au tableau de bord et au labo
 js/audio/tap-worklet.js  capture des échantillons bruts (AudioWorklet)
 js/audio/wav.js        export WAV
 tools/build_demo.py    version claude.ai (simulation + analyse de fichier)

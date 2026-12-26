@@ -1,5 +1,6 @@
 // Régime moteur en continu depuis le micro, avec les réglages du labo régime.
 import { makeEstimator } from '../dsp/estimator.js';
+import { openMic, activeProcessing, makeTap } from './tap.js';
 
 export const LAB_SETTINGS_KEY = 'autopas.rpmlab.v1';
 
@@ -19,52 +20,77 @@ export class RpmMic {
   constructor() {
     this.ctx = null;
     this.stream = null;
+    this.nodes = null; // référence gardée : sinon le navigateur peut libérer le micro
     this.estimator = null;
     this.last = null;
     this.time = 0;
+    this.chunkTime = 0;
     this.error = null;
     this.warning = null;
+    this.stopped = false;
   }
 
   async start() {
     try {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
-      await this.ctx.audioWorklet.addModule('js/audio/tap-worklet.js');
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-      });
-      const s = this.stream.getAudioTracks()[0].getSettings();
-      if (s.noiseSuppression || s.autoGainControl || s.echoCancellation) {
-        this.warning = 'traitements Android du micro encore actifs';
-      }
+      const ctx = this.ctx;
+      const stream = await openMic();
+      if (this.stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+      this.stream = stream;
+      const flags = activeProcessing(stream);
+      if (flags.length) this.warning = `Micro : traitements du téléphone encore actifs (${flags.join(', ')})`;
       const lab = loadLabSettings();
-      this.estimator = makeEstimator(lab.method, this.ctx.sampleRate, estimatorOptionsFrom(lab));
-      const src = this.ctx.createMediaStreamSource(this.stream);
-      const tap = new AudioWorkletNode(this.ctx, 'tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-      const mute = this.ctx.createGain();
+      this.estimator = makeEstimator(lab.method, ctx.sampleRate, estimatorOptionsFrom(lab));
+      const tap = await makeTap(ctx, (chunk) => this._onChunk(chunk));
+      if (this.stopped) return;
+      const src = ctx.createMediaStreamSource(stream);
+      const mute = ctx.createGain();
       mute.gain.value = 0;
-      src.connect(tap).connect(mute).connect(this.ctx.destination);
-      tap.port.onmessage = (e) => {
-        const r = this.estimator.process(e.data);
-        if (r) { this.last = r; this.time = performance.now(); }
-      };
-      if (this.ctx.state !== 'running') await this.ctx.resume();
+      src.connect(tap).connect(mute).connect(ctx.destination);
+      this.nodes = [src, tap, mute];
+      await this.resume();
     } catch (err) {
+      if (this.stopped) return;
       this.error = `Micro : ${err.message}`;
       this.stop();
     }
   }
 
+  _onChunk(chunk) {
+    if (this.stopped) return;
+    this.chunkTime = performance.now();
+    const r = this.estimator.process(chunk);
+    if (r) { this.last = r; this.time = this.chunkTime; }
+  }
+
+  /** Relance l'écoute si le téléphone l'a suspendue (appel, écran éteint…). */
+  async resume() {
+    if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume();
+  }
+
   stop() {
+    this.stopped = true;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.ctx?.close().catch(() => {});
     this.stream = null;
     this.ctx = null;
+    this.nodes = null;
     this.last = null;
   }
 
   /** Régime lissé si mesure récente et fiable, sinon null. */
   get rpm() {
     return this.last && performance.now() - this.time < 500 ? this.last.rpm : null;
+  }
+
+  /** État en clair : où en est l'écoute, niveau du son reçu, régime reconnu ou non. */
+  get info() {
+    if (this.error) return this.error;
+    if (!this.stream) return 'attente autorisation micro';
+    if (performance.now() - this.chunkTime > 1000) return 'micro ouvert, aucun son reçu';
+    const rms = this.estimator.inputRms;
+    if (!(rms > 1e-6)) return 'micro muet';
+    const level = `son ${Math.round(20 * Math.log10(rms))} dB`;
+    return this.rpm === null ? `${level} · pas de moteur` : `${level} · confiance ${this.last.confidence.toFixed(2)}`;
   }
 }
