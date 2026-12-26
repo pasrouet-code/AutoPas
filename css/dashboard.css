@@ -1,0 +1,190 @@
+:root {
+  --bg: #000;
+  --tile: #0d1218;
+  --line: #1f2a36;
+  --text: #f2f5f8;
+  --muted: #7d8b9b;
+  --accent: #ff9f1c;
+  --red: #ff453a;
+  --green: #3fb950;
+  --peak: #6e1c1c;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body {
+  height: 100dvh;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+
+/* Portrait : titre, petits cadrans (G, cap), gros cadrans (vitesse, régime) sur un tiers,
+   perfs et boutons sur le tiers bas. */
+.dash {
+  height: 100%;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr);
+  grid-template-areas:
+    "title title"
+    "g     cap"
+    "speed rpm"
+    "bottom bottom";
+}
+
+.title {
+  grid-area: title;
+  margin: 0;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.gforce { grid-area: g; }
+.heading { grid-area: cap; }
+.speed { grid-area: speed; }
+.rpm { grid-area: rpm; }
+.bottom { grid-area: bottom; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+
+.tile {
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.label small { text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.sub { color: var(--muted); font-size: 12px; }
+
+/* ---------- Cadrans ---------- */
+.dial { padding: 4px; }
+.dial svg { flex: 1; width: 100%; height: 100%; min-height: 0; overflow: visible; }
+.dial .label, .dial .sub {
+  position: absolute; left: 8px; right: 8px;
+  font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none;
+}
+.dial .label { top: 5px; }
+.dial .sub { bottom: 5px; }
+.dial.small .label, .dial.small .sub { font-size: 10px; }
+
+svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+svg text.stale { fill: var(--muted); }
+
+/* Vitesse, régime */
+.g-track { fill: none; stroke: #1a2430; stroke-width: 12; }
+.g-redzone { fill: none; stroke: var(--red); stroke-width: 4; opacity: .7; }
+.g-fill { fill: none; stroke: var(--accent); stroke-width: 12; transition: stroke-dasharray .1s linear; }
+.g-fill.red { stroke: var(--red); }
+.g-tick { stroke: #5b6877; stroke-width: 1.5; }
+.g-tick.maj { stroke: #c9d3dd; stroke-width: 2.5; }
+.g-tick.red { stroke: var(--red); }
+.g-lbl { fill: #9aa7b5; font-size: 13px; font-weight: 600; }
+.g-lbl.red { fill: var(--red); }
+.g-val { fill: var(--text); font-size: 46px; font-weight: 700; }
+.rpm .g-val { font-size: 34px; }
+.g-unit { fill: var(--muted); font-size: 14px; }
+
+/* Cap */
+.h-bezel { fill: #05080b; stroke: var(--line); stroke-width: 2; }
+.h-card { transition: transform .4s ease-out; }
+.h-tick { stroke: #7d8b9b; stroke-width: 1.5; }
+.h-tick.maj { stroke: #dfe6ee; stroke-width: 2.5; }
+.h-lbl { fill: #dfe6ee; font-size: 17px; font-weight: 700; }
+.h-lbl.cardinal { fill: var(--text); font-size: 19px; }
+.h-lbl.n { fill: var(--red); font-size: 19px; }
+.h-index { fill: #5b6877; }
+.h-lubber { fill: var(--accent); }
+.h-val { fill: var(--text); font-size: 34px; font-weight: 700; }
+.h-sub { fill: var(--muted); font-size: 16px; font-weight: 600; }
+
+/* Accélérations */
+.gb-ring { fill: #05080b; stroke: var(--line); stroke-width: 2; }
+.gb-track { fill: #16202b; }
+.gb-peak { fill: var(--peak); }
+.gb-now { fill: var(--green); }
+.gb-tick { stroke: #4a5868; stroke-width: 1.5; }
+.gb-axis { fill: var(--muted); font-size: 12px; font-weight: 700; }
+.gb-cap { fill: var(--muted); font-size: 12px; }
+.gb-val { fill: var(--text); font-size: 17px; font-weight: 700; }
+.gb-max { fill: #d0605a; font-size: 12px; font-weight: 700; }
+
+/* ---------- Perfs ---------- */
+.perf { flex: 1; }
+.perfrow { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; min-height: 0; }
+.perfcell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 4px 2px; border-radius: 10px; transition: background .3s;
+  font-variant-numeric: tabular-nums; min-width: 0;
+}
+.perfcell .name { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.perfcell .best { font-size: clamp(20px, 6.5vmin, 40px); line-height: 1.15; white-space: nowrap; }
+.perfcell .extra { color: var(--muted); font-size: 12px; min-height: 1em; }
+.perfcell .sub { color: var(--muted); font-size: 13px; min-height: 1em; }
+.perfcell.live .sub { color: var(--accent); font-weight: 600; }
+.perfcell.new { background: rgba(63, 185, 80, .18); }
+.perfcell.new .best { color: var(--green); }
+
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+footer #status { color: var(--muted); font-size: 12px; flex: 1 1 200px; }
+footer #status.warn { color: var(--accent); }
+
+button, .btn {
+  background: #141c25;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 14px;
+  min-height: 44px;
+  font: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+button.primary { background: #3a2a10; border-color: var(--accent); }
+button.on { outline: 2px solid var(--accent); }
+button:disabled { opacity: .4; }
+
+/* Paysage : même logique sur une ligne, petits cadrans (moitié) de part et d'autre
+   des gros. Reste en fin de fichier pour l'emporter sur les règles de base. */
+@media (orientation: landscape) {
+  .dash {
+    grid-template-columns: 1.4fr 2fr 2fr 1.4fr;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title title title title"
+      "g     speed rpm   cap"
+      "bottom bottom bottom bottom";
+  }
+  .title { font-size: 14px; }
+  .perf { padding: 4px 10px; }
+  .perf > .label { display: none; }
+  .perfrow { margin-top: 0; }
+  .perfcell { padding: 2px; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 6px; }
+  .perfcell .extra:empty, .perfcell .sub:empty { display: none; }
+  .perfcell .best { font-size: 20px; }
+  .perfcell .name, .perfcell .extra, .perfcell .sub { font-size: 11px; }
+  button, .btn { min-height: 36px; padding: 4px 12px; }
+}

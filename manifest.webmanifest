@@ -1,0 +1,14 @@
+{
+  "name": "AutoPas",
+  "short_name": "AutoPas",
+  "description": "Tableau de bord voiture sur smartphone : régime acoustique, vitesse, cap, accélérations.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

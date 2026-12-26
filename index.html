@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <title>Mesure véhicule – AutoPas</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <main class="dash">
+    <h1 class="title">Mesure véhicule</h1>
+
+    <section class="tile dial small gforce">
+      <div class="label">Accél.</div>
+      <svg id="gDial" aria-label="Accélérations"></svg>
+      <div class="sub" id="gInfo">non calibré</div>
+    </section>
+
+    <section class="tile dial small heading">
+      <div class="label">Cap</div>
+      <svg id="capDial" aria-label="Cap"></svg>
+      <div class="sub" id="capInfo"></div>
+    </section>
+
+    <section class="tile dial speed">
+      <div class="label">Vitesse</div>
+      <svg id="speedDial" aria-label="Vitesse"></svg>
+      <div class="sub" id="gpsInfo">GPS arrêté</div>
+    </section>
+
+    <section class="tile dial rpm">
+      <div class="label">Régime</div>
+      <svg id="rpmDial" aria-label="Régime"></svg>
+      <div class="sub" id="rpmInfo">micro arrêté</div>
+    </section>
+
+    <div class="bottom">
+      <section class="tile perf">
+        <div class="label">Meilleures perfs <small id="perfMode"></small></div>
+        <div class="perfrow">
+          <div class="perfcell" data-id="0-100"><span class="name">0–100 km/h</span><b class="best">–</b><span class="extra"></span><span class="sub"></span></div>
+          <div class="perfcell" data-id="400m"><span class="name">400 m D.A.</span><b class="best">–</b><span class="extra"></span><span class="sub"></span></div>
+          <div class="perfcell" data-id="80-120"><span class="name">Reprise 80–120</span><b class="best">–</b><span class="extra"></span><span class="sub"></span></div>
+        </div>
+      </section>
+
+      <footer>
+        <button id="btnStart" class="primary">Démarrer</button>
+        <button id="btnInit">Init G</button>
+        <button id="btnPeaks">RAZ G</button>
+        <button id="btnRecords">RAZ perfs</button>
+        <button id="btnSim">Simulation</button>
+        <a class="btn" href="labo.html">Labo régime</a>
+        <span id="status"></span>
+      </footer>
+    </div>
+  </main>
+
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>

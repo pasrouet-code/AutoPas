@@ -1,0 +1,7 @@
+.cert/
+.DS_Store
+__pycache__/
+*.wav
+*.mp4
+*.mov
+.publish/
